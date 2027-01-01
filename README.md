@@ -62,15 +62,18 @@ site is public even when the repository is private, so anything in `training/`
 is readable by anyone who finds the URL. That is a different thing from a public
 registration link: the link lets people sign up, while these files list who did.
 
-If you would rather keep the details off the open web, `tools/anonymize.py`
-strips a raw export down to the four fields the model actually uses:
+So every file in `training/` goes through `tools/anonymize.py` first. It strips a
+raw export down to the fields the model actually uses: tickets, lead time,
+check-ins, cancellation, and the family's ZIP, which travel distance needs. No
+names, emails, phone numbers or schools come through:
 
 ```bash
 python3 tools/anonymize.py ~/Downloads/export.csv 2026-08-12 \
   --out training/2026-08-12-princeton.csv --event-id "Princeton (Aug 12)"
 ```
 
-The dashboard reads either format, so you can mix them in the same folder.
+Add `--start-hour 17` for an event that doesn't start at 6 PM. The dashboard reads
+raw exports too, but don't commit one.
 
 ## How the forecast works
 

@@ -110,7 +110,13 @@ async function loadPastEvent(entry) {
 
   const label = entry.label || entry.file.replace(/\.[^.]+$/, '');
 
-  // Already-summarized file: no personal data, nothing to work out.
+  /* Venue: explicit coordinates win, then the free-text venue field. Without
+     either, this event simply sits out of the distance term. */
+  const venue = (Number.isFinite(entry.lat) && Number.isFinite(entry.lon))
+    ? [entry.lat, entry.lon]
+    : resolveVenue(entry.venue);
+
+  // Already-summarized file: no personal data beyond a ZIP, nothing to work out.
   if ('lead_days' in rows[0] && 'tickets' in rows[0]) {
     const out = [];
     for (const r of rows) {
@@ -125,11 +131,14 @@ async function loadPastEvent(entry) {
         ticketsChecked: Number(r.tickets_checked || 0),
         isGroup: tickets > 1 ? 1 : 0,
         status: Number(r.cancelled) ? 'cancelled' : 'approved',
-        zip: '',
-        miles: null,          // anonymized files strip ZIPs, so no distance
+        zip: r.zip || '',
+        miles: familyMiles({ zip: r.zip }, venue),   // null when the file has no ZIPs
       });
     }
-    return { label, rows: out, date: entry.date || null, tz: entry.tz || null, venue: null };
+    return {
+      label, rows: out, date: entry.date || null, tz: entry.tz || null,
+      region: out.length ? out[0].region : null, venue, venueText: entry.venue || null,
+    };
   }
 
   if (!('created_at' in rows[0])) throw new Error(`${entry.file} has no created_at column`);
@@ -145,12 +154,6 @@ async function loadPastEvent(entry) {
   const startHour = Number.isFinite(entry.startHour) ? entry.startHour : 18;
   const startMs = eventStartMs(date, tz) + (startHour - 18) * 3600000;
   const region = entry.region || regionForTz(tz);
-
-  /* Venue: explicit coordinates win, then the free-text venue field. Without
-     either, this event simply sits out of the distance term. */
-  const venue = (Number.isFinite(entry.lat) && Number.isFinite(entry.lon))
-    ? [entry.lat, entry.lon]
-    : resolveVenue(entry.venue);
 
   const out = buildFamilies(rows, startMs).map((fam) => ({
     eventId: label,
