@@ -172,6 +172,26 @@
       "lat": 37.5220379,
       "lon": -121.9911772,
       "venueSource": "https://luma.com/fremont-oct-7"
+    },
+    {
+      "file": "2026-10-20-calabasas.csv",
+      "label": "Calabasas (Oct 20)",
+      "date": "2026-10-20",
+      "tz": "PT",
+      "venue": "Casaléna, 22160 Ventura Blvd, Woodland Hills, CA 91364",
+      "lat": 34.168276,
+      "lon": -118.610206,
+      "venueSource": "https://luma.com/calabasas-oct-20"
+    },
+    {
+      "file": "2026-10-22-palo-alto.csv",
+      "label": "Palo Alto (Oct 22)",
+      "date": "2026-10-22",
+      "tz": "PT",
+      "venue": "MacArthur Park Restaurant and Bar, 27 University Ave, Palo Alto, CA 94301",
+      "lat": 37.4430264,
+      "lon": -122.1655246,
+      "venueSource": "https://luma.com/palo-alto-oct-22"
     }
   ],
   "timeNote": "date and tz are the event's local date and time zone. startHour overrides the default 18 (6 PM) for raw exports; the September 27 panel started at 17 (5 PM)."
