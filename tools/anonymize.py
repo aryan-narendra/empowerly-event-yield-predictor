@@ -6,10 +6,12 @@ Usage:
     python tools/anonymize.py raw_export.csv 2026-06-30 --out training/2026-06-30-san-jose.csv
 
 The date is the event date (local). The event is assumed to start at 6:00 PM
-local time; the local time zone is inferred from registrant ZIP codes.
+local time unless --start-hour says otherwise; the local time zone is inferred
+from registrant ZIP codes.
 
-The output contains no names, emails, phone numbers, schools, or ZIP codes:
-only the fields the forecasting model actually uses. Keep raw exports out of
+The output contains no names, emails, phone numbers, or schools: only the
+fields the forecasting model actually uses. The family's five-digit ZIP is one
+of them, because travel distance is worked out from it. Keep raw exports out of
 any repository you publish.
 """
 import argparse
@@ -60,9 +62,9 @@ def dst_active(tz, dt):
     return second_sunday <= dt < first_sunday
 
 
-def event_start_utc(date_str, tz):
+def event_start_utc(date_str, tz, hour=18):
     y, m, d = (int(x) for x in date_str.split("-"))
-    local = datetime(y, m, d, 18, 0)
+    local = datetime(y, m, d, hour, 0)
     offset = TZ_OFFSET[tz] + (1 if dst_active(tz, local) else 0)
     return (local - timedelta(hours=offset)).replace(tzinfo=timezone.utc)
 
@@ -78,6 +80,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--tz", help="override detected time zone (ET/CT/MT/PT/...)")
     ap.add_argument("--event-id", help="label for this event; defaults to the date")
+    ap.add_argument("--start-hour", type=int, default=18,
+                    help="local start hour, 24-hour clock; defaults to 18 (6 PM)")
     args = ap.parse_args()
 
     with open(args.infile, newline="", encoding="utf-8-sig") as fh:
@@ -93,31 +97,35 @@ def main():
 
     tzs = [t for t in (zip_tz(r.get("Zip code")) for r in kept) if t]
     tz = args.tz or (max(set(tzs), key=tzs.count) if tzs else "PT")
-    start = event_start_utc(args.date, tz)
+    start = event_start_utc(args.date, tz, args.start_hour)
     region = "East" if tz in EAST_TZ else "West"
 
     families = {}
     for r in kept:
         key = norm(r.get("email")) or norm(r.get("name"))
         created = datetime.fromisoformat(r["created_at"].replace("Z", "+00:00"))
-        fam = families.setdefault(key, {"n": 0, "first": created, "checked": 0, "statuses": []})
+        fam = families.setdefault(key, {"n": 0, "first": created, "checked": 0, "statuses": [], "zip": ""})
         fam["n"] += 1
         fam["first"] = min(fam["first"], created)
         fam["statuses"].append(norm(r.get("approval_status")))
         if (r.get("checked_in_at") or "").strip():
             fam["checked"] += 1
+        fam["zip"] = fam["zip"] or str(r.get("Zip code") or "").strip()
 
     event_id = args.event_id or args.date
     with open(args.out, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["event_id", "region", "tickets", "lead_days", "attended",
-                    "tickets_checked", "cancelled"])
+                    "tickets_checked", "cancelled", "zip"])
         for fam in families.values():
             lead = (start - fam["first"]).total_seconds() / 86400
+            # five digits only, so nothing else typed into the box gets through
+            zip5 = re.search(r"\d{5}", fam["zip"])
             cancelled = 1 if all(s == "declined" for s in fam["statuses"]) else 0
             w.writerow([
                 event_id, region, fam["n"], round(lead, 4),
                 1 if fam["checked"] > 0 else 0, fam["checked"], cancelled,
+                zip5.group() if zip5 else "",
             ])
 
     print(f"{args.out}: {len(families)} families, tz={tz}, region={region}, "
